@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """초3 핵심 어휘 60일 완성 · 복습 퀴즈 — 독립 웹페이지(GitHub Pages) 생성기.
 
-`vocab_book_g3/book_data.py`의 확정 데이터(DAY 60일 · 300항목/낱말 310개 ·
+`vocab_book_g3/book_data.py`의 확정 데이터(DAY 60일 · 300항목/낱말 304개 ·
 비슷/반대 배지 · 4지선다 2 + O/X 1 = 180문항)를 읽어
 `web_vocab_g3/web_src.html` 템플릿에 심고 `web_vocab_g3/index.html`로 내보낸다.
 """
@@ -166,7 +166,7 @@ def check(data):
             assert "겨울방학" not in q["s"]
         assert "겨울방학" not in d["tip"] and "겨울방학" not in d["theme"]
     assert n_words == 300 and n_q == 180 and mc == 120 and ox == 60
-    assert n_tag == 290, n_tag   # 초3: 비슷 276 + 반대 14
+    assert n_tag == 286, n_tag   # 초3: 비슷 274 + 반대 12
     print(f"OK: days=60 items={n_words} quiz={n_q} (mc={mc}, ox={ox}) tags={n_tag}")
     return n_words, n_q
 

@@ -34,7 +34,7 @@ BLOG_URL = "https://blog.naver.com/narcoticsh"
 BLOG_LABEL = "📖 PDF 학습 자료실"
 VIDEO_URL = "https://www.youtube.com/@sulsul_hanja"
 VIDEO_LABEL = "▶ 영상 보기"
-KMONG_URL = ""
+KMONG_URL = "https://kmong.com/@술술풀리는한자"
 KMONG_LABEL = "🛒 PDF 교재 구매"
 
 
@@ -101,6 +101,43 @@ def overflow(page, label, results):
     results.append((f"overflow {label}", ok, d))
 
 
+FOOTER_JS = """() => {
+  const el = s => document.querySelector(s);
+  const bEl = el('a#blog-link'), vEl = el('a#video-link'), kEl = el('a#kmong-link');
+  if (!bEl || !vEl || !kEl) return { present: false };
+  const b = bEl.getBoundingClientRect(), v = vEl.getBoundingClientRect(), k = kEl.getBoundingClientRect();
+  const s = el('.link-stack').getBoundingClientRect();
+  const r = el('.btn-reset').getBoundingClientRect();
+  const p = el('.parts').getBoundingClientRect();
+  const f = el('.home-foot').getBoundingClientRect();
+  const lines = (e) => { const rg = document.createRange(); rg.selectNodeContents(e);
+    const rects = [...rg.getClientRects()].filter(x => x.width > 0 && x.height > 0);
+    const tops = []; rects.forEach(x => { if (!tops.some(t => Math.abs(t - x.top) < 2)) tops.push(x.top); }); return tops.length; };
+  const full = (rc) => Math.abs(rc.left - s.left) <= 1 && Math.abs(rc.width - s.width) <= 1.5;
+  const oneLine = (e, rc) => lines(e) == 1 && e.scrollWidth <= e.clientWidth + 1 && rc.height <= 58 && rc.width > 100;
+  return {
+    present: true,
+    blog_above_video: b.bottom <= v.top + 0.5,
+    blog_full: full(b),
+    video_kmong_side_by_side: Math.abs(v.top - k.top) <= 1.5 && v.right <= k.left + 0.6
+        && Math.abs(v.width - k.width) <= 1.5 && Math.abs(k.right - s.right) <= 1.5
+        && Math.abs(v.left - s.left) <= 1.5,
+    kmong_visible: !kEl.hidden && getComputedStyle(kEl).display !== 'none' && k.width > 0 && k.height > 0,
+    video_one_line: oneLine(vEl, v),
+    kmong_one_line: oneLine(kEl, k),
+    inside_view: b.left >= -0.5 && k.right <= window.innerWidth + 0.5,
+    after_parts: b.top > p.bottom,
+    above_foot: k.bottom < f.top,
+    above_reset: k.bottom < r.top
+  };
+}"""
+
+
+def footer_row(page):
+    """홈 하단 2단 링크(크몽 활성): 윗줄 블로그 전체 폭 + 아랫줄 영상·크몽 나란히, 줄바꿈/넘침 0."""
+    return page.evaluate(FOOTER_JS)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=None)
@@ -161,23 +198,18 @@ def main():
             ok("video link href", video.get_attribute("href") == VIDEO_URL, video.get_attribute("href"))
             ok("video link new tab noopener noreferrer", video.get_attribute("target") == "_blank" and video.get_attribute("rel") == "noopener noreferrer",
                (video.get_attribute("target"), video.get_attribute("rel")))
-            ok("kmong button hidden when KMONG_URL empty", kmong.count() == 1 and not kmong.is_visible()
-               and kmong.get_attribute("hidden") is not None and kmong.get_attribute("href") is None,
+            ok("kmong link visible (KMONG_URL active)", kmong.count() == 1 and kmong.is_visible()
+               and kmong.get_attribute("hidden") is None,
                (kmong.count(), kmong.is_visible() if kmong.count() == 1 else None))
-            order = page.evaluate("""() => {
-              const b = document.querySelector('a#blog-link').getBoundingClientRect();
-              const v = document.querySelector('a#video-link').getBoundingClientRect();
-              const s = document.querySelector('.link-stack').getBoundingClientRect();
-              const r = document.querySelector('.btn-reset').getBoundingClientRect();
-              const p = document.querySelector('.parts').getBoundingClientRect();
-              const f = document.querySelector('.home-foot').getBoundingClientRect();
-              const full = (rc) => Math.abs(rc.left - s.left) <= 1 && Math.abs(rc.width - s.width) <= 1.5;
-              return { blog_before_video: b.bottom <= v.top + 0.5, blog_full: full(b), video_full: full(v),
-                       after_parts: b.top > p.bottom, above_foot: v.bottom < f.top, above_reset: v.bottom < r.top };
-            }""")
-            ok("2-tier footer placement (blog full width above video full width)", all(order.values()), order)
+            if kmong.count() == 1:
+                ok("kmong link label", kmong.inner_text().strip() == KMONG_LABEL, kmong.inner_text())
+                ok("kmong link href", kmong.get_attribute("href") == KMONG_URL, kmong.get_attribute("href"))
+                ok("kmong link new tab noopener noreferrer", kmong.get_attribute("target") == "_blank" and kmong.get_attribute("rel") == "noopener noreferrer",
+                   (kmong.get_attribute("target"), kmong.get_attribute("rel")))
+            order = footer_row(page)
+            ok("2-tier footer placement (blog full width above · video + kmong side by side)", all(order.values()), order)
         ok("only allowed external links", page.evaluate("""() => {
-          const allowed = ['https://blog.naver.com/narcoticsh', 'https://www.youtube.com/@sulsul_hanja'];
+          const allowed = ['https://blog.naver.com/narcoticsh', 'https://www.youtube.com/@sulsul_hanja', 'https://kmong.com/@술술풀리는한자'];
           const ex = [...document.querySelectorAll('[href],[src]')].map(e => e.getAttribute('href') || e.getAttribute('src'))
             .filter(u => /^(https?:)?\/\//.test(u) && !allowed.includes(u));
           return ex.length === 0 ? true : ex;
@@ -454,6 +486,8 @@ def main():
             page.set_viewport_size({"width": w, "height": 844})
             page.wait_for_timeout(100)
             overflow(page, f"home {w}", results)
+            fr = footer_row(page)
+            ok(f"footer 2-row active {w}", all(fr.values()), fr)
             page.locator(".btn-reset").click()
             page.wait_for_timeout(120)
             overflow(page, f"modal {w}", results)

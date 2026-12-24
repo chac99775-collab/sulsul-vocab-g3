@@ -23,7 +23,7 @@ BLOG_URL = "https://blog.naver.com/narcoticsh"
 BLOG_LABEL = "📖 PDF 학습 자료실"
 VIDEO_URL = "https://www.youtube.com/@sulsul_hanja"
 VIDEO_LABEL = "▶ 영상 보기"
-KMONG_URL = ""
+KMONG_URL = "https://kmong.com/@술술풀리는한자"
 KMONG_LABEL = "🛒 PDF 교재 구매"
 
 PART_META = {

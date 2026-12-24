@@ -30,6 +30,12 @@ TITLE = "초3 핵심 어휘 60일 완성 · 복습 퀴즈"
 FOOT = "엄마표 학습 자료실 · 술술 풀리는 한자"
 STATE_KEY = "sulsul_vocab_g3_state_v1"
 G5_KEY = "sulsul_vocab_g5_state_v2"
+BLOG_URL = "https://blog.naver.com/narcoticsh"
+BLOG_LABEL = "📖 PDF 학습 자료실"
+VIDEO_URL = "https://www.youtube.com/@sulsul_hanja"
+VIDEO_LABEL = "▶ 영상 보기"
+KMONG_URL = ""
+KMONG_LABEL = "🛒 PDF 교재 구매"
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -142,22 +148,40 @@ def main():
         ok("hero ring 0/60", "0/60" in page.inner_text(".hero-ring").replace("\n", ""))
         ok("180 stat", "180" in page.inner_text(".hero-stats"))
         ok("reset button on home", page.locator(".btn-reset").count() == 1)
-        bk = page.locator("a#book-link")
-        ok("book link on home", bk.count() == 1)
-        if bk.count() == 1:
-            ok("book link label", bk.inner_text().strip() == "📖 인쇄용 77쪽 PDF 교재 보러 가기", bk.inner_text())
-            ok("book link href", bk.get_attribute("href") == "https://blog.naver.com/narcoticsh", bk.get_attribute("href"))
-            ok("book link new tab noopener", bk.get_attribute("target") == "_blank" and bk.get_attribute("rel") == "noopener",
-               (bk.get_attribute("target"), bk.get_attribute("rel")))
-            # 버튼은 초기화 버튼 바로 위, 파트 목록 아래에 있어야 한다.
+        blog = page.locator("a#blog-link")
+        video = page.locator("a#video-link")
+        kmong = page.locator("a#kmong-link")
+        ok("blog link on home", blog.count() == 1 and video.count() == 1)
+        if blog.count() == 1 and video.count() == 1:
+            ok("blog link label", blog.inner_text().strip() == BLOG_LABEL, blog.inner_text())
+            ok("blog link href", blog.get_attribute("href") == BLOG_URL, blog.get_attribute("href"))
+            ok("blog link new tab noopener noreferrer", blog.get_attribute("target") == "_blank" and blog.get_attribute("rel") == "noopener noreferrer",
+               (blog.get_attribute("target"), blog.get_attribute("rel")))
+            ok("video link label", video.inner_text().strip() == VIDEO_LABEL, video.inner_text())
+            ok("video link href", video.get_attribute("href") == VIDEO_URL, video.get_attribute("href"))
+            ok("video link new tab noopener noreferrer", video.get_attribute("target") == "_blank" and video.get_attribute("rel") == "noopener noreferrer",
+               (video.get_attribute("target"), video.get_attribute("rel")))
+            ok("kmong button hidden when KMONG_URL empty", kmong.count() == 1 and not kmong.is_visible()
+               and kmong.get_attribute("hidden") is not None and kmong.get_attribute("href") is None,
+               (kmong.count(), kmong.is_visible() if kmong.count() == 1 else None))
             order = page.evaluate("""() => {
-              const b = document.querySelector('a#book-link').getBoundingClientRect();
+              const b = document.querySelector('a#blog-link').getBoundingClientRect();
+              const v = document.querySelector('a#video-link').getBoundingClientRect();
+              const s = document.querySelector('.link-stack').getBoundingClientRect();
               const r = document.querySelector('.btn-reset').getBoundingClientRect();
               const p = document.querySelector('.parts').getBoundingClientRect();
               const f = document.querySelector('.home-foot').getBoundingClientRect();
-              return { book_before_reset: b.top < r.top, after_parts: b.top > p.bottom, above_foot: b.bottom < f.top };
+              const full = (rc) => Math.abs(rc.left - s.left) <= 1 && Math.abs(rc.width - s.width) <= 1.5;
+              return { blog_before_video: b.bottom <= v.top + 0.5, blog_full: full(b), video_full: full(v),
+                       after_parts: b.top > p.bottom, above_foot: v.bottom < f.top, above_reset: v.bottom < r.top };
             }""")
-            ok("book link placement", order["book_before_reset"] and order["after_parts"] and order["above_foot"], order)
+            ok("2-tier footer placement (blog full width above video full width)", all(order.values()), order)
+        ok("only allowed external links", page.evaluate("""() => {
+          const allowed = ['https://blog.naver.com/narcoticsh', 'https://www.youtube.com/@sulsul_hanja'];
+          const ex = [...document.querySelectorAll('[href],[src]')].map(e => e.getAttribute('href') || e.getAttribute('src'))
+            .filter(u => /^(https?:)?\/\//.test(u) && !allowed.includes(u));
+          return ex.length === 0 ? true : ex;
+        }""") is True)
         ok("no wrong cta when empty", page.locator('[data-act="wrong-quiz"]').count() == 0)
         page.screenshot(path=os.path.join(SHOTS, "01_home_390.png"), full_page=True)
 

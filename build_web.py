@@ -18,9 +18,13 @@ import book_data  # noqa: E402
 
 DAYS = book_data.DAYS
 
-# 홈 화면 하단 교재 링크 버튼의 주소. 크몽 승인 후 교체할 때는 이 값만 바꾸고 다시 빌드한다.
-BOOK_URL = "https://blog.naver.com/narcoticsh"
-BOOK_LABEL = "📖 인쇄용 77쪽 PDF 교재 보러 가기"
+# 홈 하단 2단 링크 주소. KMONG_URL 은 승인 후 주소를 채우면 구매 버튼이 자동으로 표시된다(빈 값이면 숨김).
+BLOG_URL = "https://blog.naver.com/narcoticsh"
+BLOG_LABEL = "📖 PDF 학습 자료실"
+VIDEO_URL = "https://www.youtube.com/@sulsul_hanja"
+VIDEO_LABEL = "▶ 영상 보기"
+KMONG_URL = ""
+KMONG_LABEL = "🛒 PDF 교재 구매"
 
 PART_META = {
     1: {"title": "감정 · 태도", "range": "Day 01–15"},
@@ -184,19 +188,29 @@ def main():
     with open(src_path, "r", encoding="utf-8") as f:
         html = f.read()
     assert "__DAYS_JSON__" in html and "__PARTS_JSON__" in html
-    assert html.count("__BOOK_URL__") == 1, html.count("__BOOK_URL__")
+    assert html.count("__BLOG_URL__") == 1, html.count("__BLOG_URL__")
+    assert html.count("__VIDEO_URL__") == 1, html.count("__VIDEO_URL__")
+    assert html.count("__KMONG_URL__") == 1, html.count("__KMONG_URL__")
     html = (html.replace("__DAYS_JSON__", days_json).replace("__PARTS_JSON__", parts_json)
-                .replace("__BOOK_URL__", BOOK_URL))
+                .replace("__BLOG_URL__", BLOG_URL)
+                .replace("__VIDEO_URL__", VIDEO_URL)
+                .replace("__KMONG_URL__", KMONG_URL))
 
     assert "겨울방학" not in html
-    assert "__BOOK_URL__" not in html
-    # 외부 링크/리소스는 홈 하단 교재 버튼(blog.naver.com) 하나만 허용한다.
+    assert "__BLOG_URL__" not in html and "__VIDEO_URL__" not in html and "__KMONG_URL__" not in html
+    # 외부 링크/리소스는 홈 하단 2단 링크(블로그·유튜브·크몽)만 허용한다.
     ext = re.findall(r'(?:src|href)\s*=\s*["\']((?:https?:)?//[^"\']*)["\']', html)
-    bad = [u for u in ext if u != BOOK_URL]
+    bad = [u for u in ext if u not in (BLOG_URL, VIDEO_URL, KMONG_URL)]
     assert not bad, bad
-    assert html.count(BOOK_URL) == 1, html.count(BOOK_URL)
-    assert BOOK_LABEL in html
-    assert ("href=\"' + BOOK_URL + '\" target=\"_blank\" rel=\"noopener\">" + BOOK_LABEL) in html
+    assert html.count(BLOG_URL) == 1, html.count(BLOG_URL)
+    assert html.count(VIDEO_URL) == 1, html.count(VIDEO_URL)
+    assert BLOG_LABEL in html and VIDEO_LABEL in html and KMONG_LABEL in html
+    assert ("href=\"' + BLOG_URL + '\" target=\"_blank\" rel=\"noopener noreferrer\">" + BLOG_LABEL) in html
+    assert ("href=\"' + VIDEO_URL + '\" target=\"_blank\" rel=\"noopener noreferrer\">" + VIDEO_LABEL) in html
+    assert ("id=\"kmong-link\"" in html) and ('rel=\"noopener noreferrer\">' + KMONG_LABEL) in html
+    assert ("const BLOG_URL = '" + BLOG_URL + "';") in html
+    assert ("const VIDEO_URL = '" + VIDEO_URL + "';") in html
+    assert ("const KMONG_URL = '" + KMONG_URL + "';") in html
 
     out_path = os.path.join(HERE, "index.html")
     with open(out_path, "w", encoding="utf-8") as f:
